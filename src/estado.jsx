@@ -48,7 +48,7 @@ const nuevoId = (prefijo) => (NUBE_ACTIVA ? idUnico() : `${prefijo}-${Date.now()
 
 // Con la base real la foto del equipo se publica solo si todos sus jugadores autorizaron su imagen.
 function conFotoRecalculada(s, equipoId) {
-  const delEquipo = s.jugadores.filter((j) => j.equipoId === equipoId)
+  const delEquipo = s.jugadores.filter((j) => j.equipoId === equipoId && j.activo !== false)
   const publicable = delEquipo.length > 0 && delEquipo.every(R.puedeAparecerEnFotos)
   return { ...s, equipos: s.equipos.map((e) => (e.id === equipoId && typeof e.fotoPublicable === 'boolean' ? { ...e, fotoPublicable: !!e.fotoCargada && publicable } : e)) }
 }
@@ -76,6 +76,10 @@ function reductor(s, a) {
       return { ...s, noticias: s.noticias.filter((n) => n.id !== a.id) }
     case 'jugador/agregar': {
       const nuevo = { ...s, jugadores: [...s.jugadores, { ...a.jugador, id: a.jugador.id || nuevoId('j') }] }
+      return conFotoRecalculada(nuevo, a.jugador.equipoId)
+    }
+    case 'jugador/editar': {
+      const nuevo = { ...s, jugadores: s.jugadores.map((x) => (x.id === a.jugador.id ? { ...x, ...a.jugador, autorizacion: x.autorizacion } : x)) }
       return conFotoRecalculada(nuevo, a.jugador.equipoId)
     }
     case 'jugador/autorizacion': {
@@ -169,6 +173,11 @@ function permiso(tipo, datos, usuario, estado) {
     }
     case 'jugador/agregar':
       return R.puedeEditarEquipo(usuario, datos.jugador.equipoId) || 'Tu usuario no puede editar el plantel de ese equipo.'
+    case 'jugador/editar': {
+      const antes = estado.jugadores.find((x) => x.id === datos.jugador.id)
+      const ok = !!antes && R.puedeEditarEquipo(usuario, antes.equipoId) && R.puedeEditarEquipo(usuario, datos.jugador.equipoId)
+      return ok || 'Tu usuario no puede editar el plantel de ese equipo.'
+    }
     case 'jugador/autorizacion':
       return R.puedeGestionarAutorizaciones(usuario) || 'Solo la administradora puede cambiar autorizaciones.'
     case 'entrenador/invitar':

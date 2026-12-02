@@ -56,7 +56,7 @@ export function puedeAparecerEnFotos(j) {
 export function fotoEquipoPublicable(equipo, jugadoresDelEquipo) {
   // Con la base real, la base ya calculó si todos autorizaron la imagen.
   if (typeof equipo.fotoPublicable === 'boolean') return !!equipo.fotoCargada && equipo.fotoPublicable
-  return !!equipo.fotoCargada && jugadoresDelEquipo.length > 0 && jugadoresDelEquipo.every(puedeAparecerEnFotos)
+  return !!equipo.fotoCargada && (() => { const act = jugadoresDelEquipo.filter((j) => j.activo !== false); return act.length > 0 && act.every(puedeAparecerEnFotos) })()
 }
 
 // ---------- Utilidades de partidos ----------

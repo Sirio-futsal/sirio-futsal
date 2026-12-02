@@ -343,6 +343,13 @@ const ETIQUETA_ACCION = {
   usuario_equipos: 'Equipos asignados',
   invitacion: 'Invitación',
   invitacion_quitada: 'Invitación quitada',
+  jugador_alta: 'Jugador agregado',
+  jugador_editado: 'Jugador editado',
+  jugador_baja: 'Jugador dado de baja',
+  jugador_activado: 'Jugador reactivado',
+  contacto_insert: 'Email de contacto cargado',
+  contacto_update: 'Email de contacto cambiado',
+  contacto_delete: 'Email de contacto quitado',
 }
 
 export function PanelActividad() {

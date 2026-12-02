@@ -40,7 +40,7 @@ const dePartido = (p) => ({
 const aNoticia = (r) => ({ id: r.id, categoriaId: r.categoria_id, fecha: r.fecha, destacada: r.destacada, titulo: r.titulo, bajada: r.bajada, texto: r.texto, fotoUrl: r.foto_url || null, fotoPos: r.foto_pos || '' })
 const aJugador = (r) => ({
   id: r.id, equipoId: r.equipo_id, nombre: r.nombre, apellido: r.apellido, dorsal: r.dorsal ?? 0, posicion: r.posicion,
-  esMenor: !!r.es_menor,
+  esMenor: !!r.es_menor, activo: r.activo !== false, contacto: null,
   autorizacion: { nombre: r.aut_nombre ?? null, imagen: !!r.aut_imagen, fecha: r.aut_fecha ?? null },
 })
 const aSugerencia = (r) => ({ id: r.id, tipo: r.tipo, partidoId: r.partido_id, golesSirio: r.goles_sirio, golesRival: r.goles_rival, hora: r.hora, fuente: r.fuente })
@@ -115,6 +115,8 @@ export async function cargarTodo(preferencias) {
     if (yo) {
       const privados = await c.from('jugadores').select('*').then(revisar)
       privados.forEach((r) => jugadores.set(r.id, aJugador(r)))
+      const contactos = await c.from('contactos_jugador').select('*').then(revisar)
+      contactos.forEach((k) => { const j = jugadores.get(k.jugador_id); if (j) j.contacto = { email: k.email, tipo: k.tipo } })
       // El personal ve la foto de sus equipos aunque todavía no se pueda publicar.
       const propios = await c.from('equipos').select('id, foto_url, fotos').then(revisar)
       const urls = new Map(propios.map((r) => [r.id, r]))
@@ -163,11 +165,20 @@ export async function cargarTodo(preferencias) {
 
 // Acciones que se guardan en la base. `previo` es el estado antes de aplicar la acción.
 export const ACCIONES_NUBE = new Set([
-  'partido/guardar', 'noticia/crear', 'noticia/editar', 'noticia/eliminar', 'jugador/agregar', 'jugador/autorizacion', 'entrenador/invitar', 'entrenador/equipos', 'entrenador/activo',
+  'partido/guardar', 'noticia/crear', 'noticia/editar', 'noticia/eliminar', 'jugador/agregar', 'jugador/editar', 'jugador/autorizacion', 'entrenador/invitar', 'entrenador/equipos', 'entrenador/activo',
   'entrenador/quitar', 'sugerencia/aprobar', 'sugerencia/descartar', 'aviso/enviar', 'inscripcion/crear', 'boletin/guardar',
   'programacion/reemplazar', 'programacion/editar',
   'equipo/entrenador', 'equipo/foto', 'equipo/fotos', 'tabla/guardar', 'club/guardar', 'galeria/agregar', 'galeria/quitar',
 ])
+
+// El mail de contacto vive en su propia tabla: nunca viaja con los datos públicos.
+async function guardarContacto(c, j) {
+  const mail = String(j.contacto?.email || '').trim().toLowerCase()
+  if (mail) {
+    return revisar(await c.from('contactos_jugador').upsert({ jugador_id: j.id, email: mail, tipo: j.contacto.tipo === 'jugador' ? 'jugador' : 'responsable', actualizado: new Date().toISOString() }))
+  }
+  return revisar(await c.from('contactos_jugador').delete().eq('jugador_id', j.id))
+}
 
 const esInvitacion = (id) => String(id).startsWith('inv-')
 const idInvitacion = (id) => String(id).slice(4)
@@ -189,10 +200,18 @@ export async function escribir(tipo, a, previo) {
       return revisar(await c.from('noticias').delete().eq('id', a.id))
     case 'jugador/agregar': {
       const j = a.jugador
-      return revisar(await c.from('jugadores').insert({
+      await c.from('jugadores').insert({
         id: j.id, equipo_id: j.equipoId, nombre: j.nombre, apellido: j.apellido, dorsal: j.dorsal || 0, posicion: j.posicion || '—',
         es_menor: !!j.esMenor, aut_nombre: j.autorizacion?.nombre ?? null, aut_imagen: !!j.autorizacion?.imagen, aut_fecha: j.autorizacion?.fecha ?? null,
-      }))
+      }).then(revisar)
+      return guardarContacto(c, j)
+    }
+    case 'jugador/editar': {
+      const j = a.jugador
+      await c.from('jugadores').update({
+        equipo_id: j.equipoId, nombre: j.nombre, apellido: j.apellido, dorsal: j.dorsal || 0, posicion: j.posicion || '—', es_menor: !!j.esMenor, activo: j.activo !== false,
+      }).eq('id', j.id).then(revisar)
+      return guardarContacto(c, j)
     }
     case 'jugador/autorizacion': {
       const au = a.autorizacion || {}
