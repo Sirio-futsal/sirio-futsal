@@ -344,4 +344,16 @@ export async function crearCuenta(email, clave) {
   return { requiereConfirmar: !data.session }
 }
 
+export async function pedirRecuperacion(email) {
+  if (!/^\S+@\S+\.\S+$/.test(String(email).trim())) throw new Error('Escribí tu email arriba y volvé a tocar este botón.')
+  const volver = `${window.location.origin}${window.location.pathname}`
+  const { error } = await sb().auth.resetPasswordForEmail(email.trim(), { redirectTo: volver })
+  if (error) throw new Error(error.message?.toLowerCase().includes('rate') ? 'Pediste muchos mails seguidos. Esperá unos minutos y probá de nuevo.' : traducir(error))
+}
+
+export async function cambiarClave(clave) {
+  const { error } = await sb().auth.updateUser({ password: clave })
+  if (error) throw new Error(traducir(error))
+}
+
 export const cerrarSesion = () => sb().auth.signOut()

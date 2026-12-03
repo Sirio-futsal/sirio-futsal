@@ -10,7 +10,7 @@ import Tablas from './pantallas/publicas/Tablas.jsx'
 import Mas from './pantallas/publicas/Mas.jsx'
 import Avisos from './pantallas/publicas/Avisos.jsx'
 import GaleriaCompleta from './pantallas/publicas/Galeria.jsx'
-import Ingreso from './pantallas/panel/Ingreso.jsx'
+import Ingreso, { ClaveNueva } from './pantallas/panel/Ingreso.jsx'
 import PanelInicio from './pantallas/panel/Inicio.jsx'
 import PanelPartidos from './pantallas/panel/Partidos.jsx'
 import PanelNoticias from './pantallas/panel/Noticias.jsx'
@@ -41,7 +41,8 @@ const PANEL = {
 }
 
 function Pantalla() {
-  const { vista, usuario } = useApp()
+  const { vista, usuario, recuperando } = useApp()
+  if (recuperando) return <ClaveNueva />
   if (vista === 'panel' || vista.startsWith('panel-')) {
     if (!usuario) return <Ingreso />
     const P = PANEL[vista] || PanelInicio

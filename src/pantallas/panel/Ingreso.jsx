@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../../estado.jsx'
 import { EncabezadoPanel } from './Comun.jsx'
-import { NUBE_ACTIVA, iniciarSesion, crearCuenta } from '../../datos/nube.js'
+import { NUBE_ACTIVA, iniciarSesion, crearCuenta, pedirRecuperacion, cambiarClave } from '../../datos/nube.js'
 
 function IngresoReal() {
   const { estado, usuario, ejecutar, ir, mostrarToast } = useApp()
@@ -41,6 +41,17 @@ function IngresoReal() {
     setOcupado(false)
   }
 
+  const olvide = async () => {
+    setOcupado(true)
+    try {
+      await pedirRecuperacion(f.email)
+      mostrarToast('Listo. Si ese email tiene cuenta, te llega un mail para elegir una contraseña nueva. Revisá también spam.')
+    } catch (err) {
+      mostrarToast(err.message, 'error')
+    }
+    setOcupado(false)
+  }
+
   // Entró con una cuenta que la administradora todavía no invitó.
   if (estado.sesion && !usuario) {
     return (
@@ -67,6 +78,7 @@ function IngresoReal() {
           <div className="campo"><label htmlFor="ing-email">Email</label><input id="ing-email" type="email" className="control" autoComplete="username" value={f.email} onChange={cambiar('email')} /></div>
           <div className="campo"><label htmlFor="ing-clave">Contraseña</label><input id="ing-clave" type="password" className="control" autoComplete="current-password" value={f.clave} onChange={cambiar('clave')} /></div>
           <button type="submit" className="btn btn-primario btn-bloque" disabled={ocupado}>Ingresar</button>
+          <button type="button" className="link-btn" style={{ alignSelf: 'center' }} disabled={ocupado} onClick={olvide}>Olvidé mi contraseña</button>
         </form>
         <div className="seccion">
           <button type="button" className="btn btn-secundario btn-bloque" disabled={ocupado} onClick={crear}>Crear cuenta</button>
@@ -116,4 +128,40 @@ function IngresoPrueba() {
 
 export default function Ingreso() {
   return NUBE_ACTIVA ? <IngresoReal /> : <IngresoPrueba />
+}
+
+export function ClaveNueva() {
+  const { terminarRecuperacion, ir, mostrarToast } = useApp()
+  const [clave, setClave] = useState('')
+  const [repetida, setRepetida] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const guardar = async (e) => {
+    e.preventDefault()
+    if (clave.length < 8) { mostrarToast('La contraseña tiene que tener al menos 8 caracteres.', 'error'); return }
+    if (clave !== repetida) { mostrarToast('Las dos contraseñas no coinciden.', 'error'); return }
+    setOcupado(true)
+    try {
+      await cambiarClave(clave)
+      mostrarToast('Contraseña nueva guardada.')
+      terminarRecuperacion()
+      ir('panel')
+    } catch (err) {
+      mostrarToast(err.message, 'error')
+    }
+    setOcupado(false)
+  }
+  return (
+    <>
+      <EncabezadoPanel />
+      <main className="contenido sin-nav g">
+        <h1 className="h1">Elegí tu contraseña nueva</h1>
+        <form className="form" onSubmit={guardar}>
+          <div className="campo"><label htmlFor="cn-clave">Contraseña nueva</label><input id="cn-clave" type="password" className="control" autoComplete="new-password" value={clave} onChange={(e) => setClave(e.target.value)} /></div>
+          <div className="campo"><label htmlFor="cn-repetir">Repetila</label><input id="cn-repetir" type="password" className="control" autoComplete="new-password" value={repetida} onChange={(e) => setRepetida(e.target.value)} /></div>
+          <span className="ayuda">Mínimo 8 caracteres.</span>
+          <button type="submit" className="btn btn-primario btn-bloque" disabled={ocupado}>Guardar contraseña</button>
+        </form>
+      </main>
+    </>
+  )
 }

@@ -242,6 +242,7 @@ export function ProveedorApp({ children }) {
   const [estado, despachar] = useReducer(reductor, null, () => (NUBE_ACTIVA ? estadoVacio(preferenciasGuardadas()) : estadoGuardadoOInicial()))
   const [vista, setVista] = useState(vistaDesdeHash)
   const [toast, setToast] = useState(null)
+  const [recuperando, setRecuperando] = useState(false)
   const temporizador = useRef(null)
 
   useEffect(() => guardar(estado), [estado])
@@ -287,7 +288,10 @@ export function ProveedorApp({ children }) {
   useEffect(() => {
     if (!NUBE_ACTIVA) return undefined
     recargar()
-    const { data } = sb().auth.onAuthStateChange(() => { setTimeout(recargar, 0) })
+    const { data } = sb().auth.onAuthStateChange((evento) => {
+      if (evento === 'PASSWORD_RECOVERY') setRecuperando(true)
+      setTimeout(recargar, 0)
+    })
     return () => data.subscription.unsubscribe()
   }, [recargar])
 
@@ -321,8 +325,8 @@ export function ProveedorApp({ children }) {
   const valor = useMemo(() => {
     const equipoPorId = Object.fromEntries(estado.equipos.map((e) => [e.id, e]))
     const categoriaPorId = Object.fromEntries(categorias.map((c) => [c.id, c]))
-    return { estado, usuario, ejecutar, vista, ir, toast, mostrarToast, hoyISO, equipoPorId, categoriaPorId, categorias, recargar }
-  }, [estado, usuario, ejecutar, vista, ir, toast, mostrarToast, hoyISO, recargar])
+    return { estado, usuario, ejecutar, vista, ir, toast, mostrarToast, hoyISO, equipoPorId, categoriaPorId, categorias, recargar, recuperando, terminarRecuperacion: () => setRecuperando(false) }
+  }, [estado, usuario, ejecutar, vista, ir, toast, mostrarToast, hoyISO, recargar, recuperando])
 
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>
 }
